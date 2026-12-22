@@ -195,6 +195,10 @@ export interface FreshnessInput {
   loadedAt: number | null;
   rest: RestCheck | null;
   replay: boolean;
+  /** Loading failed: the source check says so instead of "lädt …". */
+  error?: string | null;
+  /** The candles come from a stand-in market. */
+  notice?: string | null;
 }
 
 export interface Check {
@@ -277,8 +281,12 @@ export function assessFreshness(input: FreshnessInput, formatTime: (sec: number)
   }
 
   // Source.
-  if (!source) {
+  if (input.error) {
+    checks.push({ id: "source", label: "Datenquelle", level: "bad", detail: `nicht geladen: ${input.error}` });
+  } else if (!source) {
     checks.push({ id: "source", label: "Datenquelle", level: "warn", detail: "lädt …" });
+  } else if (input.notice) {
+    checks.push({ id: "source", label: "Datenquelle", level: "warn", detail: input.notice });
   } else if (source === "demo") {
     checks.push({ id: "source", label: "Datenquelle", level: "bad", detail: "Demo-Daten (Zufallskurs): kein echter Kurs, Aktualität nicht nachweisbar" });
   } else {

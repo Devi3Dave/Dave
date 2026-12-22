@@ -150,7 +150,7 @@ export function ChartArea({ chart, onEngine, magnet, onEditIndicator, onEditPosi
   const scaleMode = useChart(chart, (s) => s.settings.scaleMode);
   const [computed, setComputed] = useState<ComputedIndicator[]>([]);
 
-  const { symbol, interval, bars: loaded, chartType, settings, source, tool, loading, error } = useChart(chart, (s) => s);
+  const { symbol, interval, bars: loaded, chartType, settings, source, tool, loading, error, notice } = useChart(chart, (s) => s);
   // The legend reads the candles as drawn (Renko bricks, Line Break lines).
   const brickKey = brickOptionsKey(chartType, settings);
   const candleColors = resolveCandleColors(settings.chartTheme, settings.candleColors);
@@ -778,6 +778,7 @@ export function ChartArea({ chart, onEngine, magnet, onEditIndicator, onEditPosi
       {lineError && !hint && <div className="draw-hint error">{lineError}</div>}
       {loading && <div className="chart-overlay">Lade {symbol} …</div>}
       {error && <div className="chart-overlay error">Fehler: {error}</div>}
+      {!error && !loading && notice && <div className="chart-notice">{notice}</div>}
     </div>
   );
 }

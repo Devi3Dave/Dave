@@ -38,6 +38,8 @@ export function FreshnessBadge({ chart }: { chart: ChartStore }) {
   const replay = useChart(chart, (s) => s.replay !== null);
   const tick = useChart(chart, (s) => s.liveTick);
   const loadedAt = useChart(chart, (s) => s.loadedAt);
+  const error = useChart(chart, (s) => s.error);
+  const notice = useChart(chart, (s) => s.notice);
   const rest = useChart(chart, (s) => s.restCheck);
   const clock = useClockSync();
   const now = useNow();
@@ -60,8 +62,10 @@ export function FreshnessBadge({ chart }: { chart: ChartStore }) {
     loadedAt,
     rest,
     replay,
+    error: loading ? null : error,
+    notice: loading ? null : notice,
   };
-  const result = useMemo(() => assessFreshness(input, formatTime), [now, symbol, interval, source, loading, lastBarTime, clock, tick, loadedAt, rest, replay]); // eslint-disable-line react-hooks/exhaustive-deps
+  const result = useMemo(() => assessFreshness(input, formatTime), [now, symbol, interval, source, loading, lastBarTime, clock, tick, loadedAt, rest, replay, error, notice]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const runCheck = async (reload = false) => {
     setChecking(true);

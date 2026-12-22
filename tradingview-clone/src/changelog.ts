@@ -14,13 +14,23 @@ export interface Release {
  */
 export const CHANGELOG: Release[] = [
   {
-    version: "0.73.1",
+    version: "0.74.1",
     date: "2026-12-22",
     title: "Fadenkreuz landet im 1m-Chart an der richtigen Stelle",
     changes: [
       "Fährst du im 15m-Chart über eine Kerze, springt der 1m-Chart daneben zu dieser Zeit, wenn sie gerade nicht zu sehen ist (der Zoom bleibt), und zeigt dort das Fadenkreuz",
       "Die ganze Zeitspanne der Kerze (z. B. die 15 Minuten einer 15m-Kerze) wird im feineren Chart grau hinterlegt",
       "Liegt die Zeit vor den geladenen Kerzen des anderen Charts, steht dort „Keine Kerzen vor … geladen“, statt dass das Fadenkreuz einfach fehlt",
+    ],
+  },
+  {
+    version: "0.74.0",
+    date: "2026-12-22",
+    title: "Kraken Futures lädt wieder (Ersatzverlauf von Kraken Spot)",
+    changes: [
+      "Liefert Kraken Futures keine Kerzen (im Browser gesperrt, oder über den eigenen Proxy z. B. „HTTP 526“), zeigt der Chart den Verlauf von Kraken Spot derselben Münze (z. B. BTC/USD) statt einer roten Fehlermeldung",
+      "Der Live-Kurs kommt weiter direkt von Kraken Futures; ein gelber Hinweis über dem Chart und im Aktualitäts-Nachweis sagt, dass der Verlauf Ersatz ist",
+      "Aktualitäts-Nachweis: Bei einem Ladefehler steht unter „Datenquelle“ jetzt der Fehler statt dauerhaft „lädt …“",
     ],
   },
   {
