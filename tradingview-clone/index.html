@@ -12,9 +12,50 @@
     <link rel="apple-touch-icon" href="./icon-180.png" />
     <link rel="icon" type="image/png" href="./icon-192.png" />
     <title>ChartAI – TradingView-Klon mit Claude</title>
+    <style>
+      /* Visible before any script runs, so a start that hangs is never just a black screen (src/startupGuard.ts). */
+      html, body { background: #131722; color: #d1d4dc; margin: 0; height: 100%; }
+      #boot-splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif; text-align: center; padding: 24px; }
+      #boot-splash .boot-title { font-size: 20px; font-weight: 600; }
+      #boot-splash .boot-slow { display: none; max-width: 420px; color: #b2b5be; }
+      #boot-splash.slow .boot-slow { display: block; }
+      #boot-splash button { font: inherit; margin: 4px; padding: 8px 14px; border-radius: 6px; border: 1px solid #434651; background: #2a2e39; color: #d1d4dc; }
+      #boot-splash button.primary { background: #2962ff; border-color: #2962ff; color: #fff; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot-splash">
+        <div class="boot-title">ChartAI</div>
+        <div>wird geladen …</div>
+        <div class="boot-slow">
+          <p>Der Start dauert ungewöhnlich lange. Meist hängt das Netz oder eine alte Offline-Kopie der App.</p>
+          <button type="button" class="primary" id="boot-newest">Neueste Version laden</button>
+          <button type="button" id="boot-reload">Neu laden</button>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Watchdog without any module: if the app is not on screen after 15 s, offer a way out.
+      setTimeout(function () {
+        if (window.__chartaiStarted) return;
+        var s = document.getElementById("boot-splash");
+        if (s) s.className = "slow";
+      }, 15000);
+      document.addEventListener("click", function (e) {
+        var id = e.target && e.target.id;
+        if (id === "boot-reload") location.reload();
+        if (id !== "boot-newest") return;
+        var done = function () { location.reload(); };
+        var sw = navigator.serviceWorker;
+        var regs = sw && sw.getRegistrations ? sw.getRegistrations() : Promise.resolve([]);
+        regs
+          .then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })
+          .then(function () { return window.caches ? caches.keys() : []; })
+          .then(function (ns) { return Promise.all(ns.map(function (n) { return caches.delete(n); })); })
+          .then(done, done);
+      });
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

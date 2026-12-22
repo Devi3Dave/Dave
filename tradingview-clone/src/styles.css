@@ -6398,3 +6398,59 @@ button.candle-swatch.active {
   justify-content: space-between;
   align-items: center;
 }
+
+/* Help panel when the start fails (src/startupGuard.ts). */
+#startup-error {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: #131722;
+  color: #d1d4dc;
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, sans-serif;
+  overflow: auto;
+}
+#startup-error .startup-card {
+  max-width: 560px;
+  width: 100%;
+}
+#startup-error h1 {
+  font-size: 20px;
+  margin: 0 0 8px;
+}
+#startup-error .startup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+#startup-error button {
+  font: inherit;
+  padding: 9px 14px;
+  border-radius: 6px;
+  border: 1px solid #434651;
+  background: #2a2e39;
+  color: #d1d4dc;
+  cursor: pointer;
+}
+#startup-error button.primary {
+  background: #2962ff;
+  border-color: #2962ff;
+  color: #fff;
+}
+#startup-error .startup-hint,
+#startup-error .startup-version {
+  color: #b2b5be;
+  font-size: 13px;
+}
+#startup-error pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 12px;
+  background: #1e222d;
+  padding: 8px;
+  border-radius: 4px;
+}

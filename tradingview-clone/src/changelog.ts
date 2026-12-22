@@ -14,6 +14,19 @@ export interface Release {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: "0.73.0",
+    date: "2026-12-22",
+    title: "Kein schwarzer Bildschirm mehr beim Start",
+    changes: [
+      "Beim Öffnen erscheint sofort „ChartAI wird geladen …“ statt eines leeren dunklen Fensters",
+      "Kann die App nicht starten, zeigt sie jetzt den Grund und Knöpfe: „Neueste Version laden“, „Neu laden“, „Sicherung speichern“ und „Ansicht zurücksetzen“ (setzt nur Charts, Indikatoren, Zeichnungen und Fensteraufteilung zurück; Journal, Demokonto, Alarme und Notizen bleiben)",
+      "Fehlt nach einem Update ein Teil der alten App-Version, lädt ChartAI einmal selbst die neueste Version",
+      "Dauert der Start länger als 15 Sekunden, bietet der Ladebildschirm „Neueste Version laden“ an",
+      "Hängt das Netz, startet die installierte App nach 4 Sekunden aus ihrer Offline-Kopie; die Synchronisierung hält den Start höchstens 6 Sekunden auf",
+      "Ein gespeicherter Chart- oder Fensterzustand, den die App nicht lesen kann, wird übergangen statt den Start abzubrechen",
+    ],
+  },
+  {
     version: "0.72.0",
     date: "2026-11-03",
     title: "Heller Hintergrund und Kerzenfarben nach TradingView",
