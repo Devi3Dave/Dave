@@ -14,6 +14,16 @@ export interface Release {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: "0.73.1",
+    date: "2026-12-22",
+    title: "Fadenkreuz landet im 1m-Chart an der richtigen Stelle",
+    changes: [
+      "Fährst du im 15m-Chart über eine Kerze, springt der 1m-Chart daneben zu dieser Zeit, wenn sie gerade nicht zu sehen ist (der Zoom bleibt), und zeigt dort das Fadenkreuz",
+      "Die ganze Zeitspanne der Kerze (z. B. die 15 Minuten einer 15m-Kerze) wird im feineren Chart grau hinterlegt",
+      "Liegt die Zeit vor den geladenen Kerzen des anderen Charts, steht dort „Keine Kerzen vor … geladen“, statt dass das Fadenkreuz einfach fehlt",
+    ],
+  },
+  {
     version: "0.73.0",
     date: "2026-12-22",
     title: "Kein schwarzer Bildschirm mehr beim Start",

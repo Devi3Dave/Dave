@@ -33,7 +33,8 @@ import { buildFootprints, footprintRowSize } from "../../shared/footprint";
 import { SOURCE_INDICATORS, computeIndicator, getIndicator, resolveParams, type IndicatorDef, type OutputDef } from "../../shared/indicators";
 import { assignScales, indicatorPaneItems, resolvePanes } from "../../shared/panes";
 import { heikinAshi, type Bar, type Series } from "../../shared/math";
-import { barIndexAt } from "../../shared/replay";
+import { candleSpan, syncTarget } from "../../shared/crosshairSync";
+import { isTradeInterval } from "../../shared/tickBars";
 import { getExchange, tradingDays } from "../../shared/exchanges";
 import { intervalSeconds, isCalendarInterval } from "../../shared/marketData";
 import type { OrderBlock, OrderBlockSignal } from "../../shared/orderblocks";
@@ -50,6 +51,7 @@ import { FootprintPrimitive } from "./FootprintPrimitive";
 import { HeatmapPrimitive } from "./HeatmapPrimitive";
 import { LiquidationBubblesPrimitive } from "./LiquidationBubblesPrimitive";
 import { PatternsPrimitive } from "./PatternsPrimitive";
+import { SyncSpanPrimitive } from "./SyncSpanPrimitive";
 import { SessionsPrimitive, type SessionBand } from "./SessionsPrimitive";
 import { PriceSeriesView, type PriceSeriesKind } from "./PriceSeries";
 import { VolumeProfilePrimitive } from "./VolumeProfilePrimitive";
@@ -128,6 +130,11 @@ export class ChartEngine {
   private readonly liquidationBubbles = new LiquidationBubblesPrimitive();
   private readonly patterns = new PatternsPrimitive((t) => this.timeToXInterpolated(t));
   private readonly sessions = new SessionsPrimitive((t) => this.timeToXInterpolated(t));
+  /** Time span of the other chart's hovered candle (15m candle shaded in a 1m chart). */
+  private readonly syncBand = new SyncSpanPrimitive((t) => this.timeToXInterpolated(t));
+  /** Formats a time like the crosshair label on the time axis (time zone of the settings). */
+  private timeLabel: (time: number) => string = (t) => new Date(t * 1000).toLocaleString("de-DE");
+  private syncScrollFrame = 0;
   private readonly footprint = new FootprintPrimitive();
   private exchangeIds: string[] = [];
   private sessionKey = "";
@@ -165,8 +172,8 @@ export class ChartEngine {
   onDrawingDrag: (phase: "move" | "end" | "cancel", e: PointerEvent | null) => void = () => {};
   /** Right click, or a long press with the finger; `e` is null outside the panes (price scale). */
   onContextMenu: (e: PointerEvent | null, clientX: number, clientY: number) => void = () => {};
-  /** The user moved the crosshair to the candle at `time` (null: left the chart), for syncing other charts. */
-  onCrosshairTime: (time: number | null) => void = () => {};
+  /** The user moved the crosshair to the candle at `time` lasting `span` seconds (null: left the chart), for syncing other charts. */
+  onCrosshairTime: (time: number | null, span: number) => void = () => {};
   /** The visible time range changed (scroll, zoom), for syncing other charts. */
   onVisibleTime: (from: number, to: number) => void = () => {};
   /** Set while another chart moves this one, so the change is not sent back. */
@@ -193,7 +200,10 @@ export class ChartEngine {
     this.chart.subscribeCrosshairMove((p: MouseEventParams<Time>) => {
       if (p.logical === undefined || !p.point) this.onCrosshair(null, null);
       else this.onCrosshair(Math.round(p.logical), { x: p.point.x, y: p.point.y, logical: p.logical, paneIndex: p.paneIndex ?? 0 });
-      if (!this.syncing) this.onCrosshairTime(p.logical === undefined || !p.point ? null : this.logicalToTime(Math.round(p.logical)));
+      if (!this.syncing) {
+        const i = p.logical === undefined || !p.point ? null : Math.round(p.logical);
+        this.onCrosshairTime(i === null ? null : this.logicalToTime(i), i === null ? 0 : this.candleSpanAt(i));
+      }
     });
     this.chart.timeScale().subscribeVisibleTimeRangeChange((r) => {
       if (r && !this.syncing) this.onVisibleTime(r.from as number, r.to as number);
@@ -281,7 +291,10 @@ export class ChartEngine {
       this.onDrag("start", e);
     });
     // The user's own pointer gets the full crosshair back.
-    container.addEventListener("pointerenter", () => this.setForeignCrosshair(false));
+    container.addEventListener("pointerenter", () => {
+      this.setForeignCrosshair(false);
+      this.syncBand.set(null, null, this.colors.text);
+    });
     container.addEventListener("pointermove", (ev) => {
       if (press && Math.hypot(ev.clientX - press.x, ev.clientY - press.y) > 10) cancelPress();
       if (drawingDrag) {
@@ -651,6 +664,7 @@ export class ChartEngine {
     this.main.attachPrimitive(this.liquidationBubbles);
     this.main.attachPrimitive(this.patterns);
     this.main.attachPrimitive(this.sessions);
+    this.main.attachPrimitive(this.syncBand);
     this.main.attachPrimitive(this.footprint);
     this.markersApi = createSeriesMarkers(this.main, []);
     // Price lines belong to the series; the new one gets them again.
@@ -711,6 +725,7 @@ export class ChartEngine {
       ...(st.showSeconds && !daily ? { second: "2-digit" as const } : {}),
     });
     const toDate = (t: Time) => new Date((t as number) * 1000);
+    this.timeLabel = (t) => crosshairFmt.format(new Date(t * 1000));
 
     this.chart.applyOptions({
       rightPriceScale: this.side === "right" || this.otherAxis ? scale : hidden,
@@ -1205,28 +1220,69 @@ export class ChartEngine {
     requestAnimationFrame(() => this.showCrosshairAt(time));
   }
 
-  /** Shows the crosshair at the candle containing `time` (from another chart); null hides it. */
-  showCrosshairAt(time: number | null) {
+  /** How long the candle at logical index `i` lasts, in seconds (for the charts that follow this crosshair). */
+  private candleSpanAt(i: number): number {
+    const bars = this.bars;
+    if (i >= bars.length) return this.intervalSeconds;
+    return candleSpan(bars, i, this.intervalSeconds, !!this.brickKey || isTradeInterval(this.interval));
+  }
+
+  /**
+   * Shows the crosshair at the candle containing `time` (from another chart, its candle lasting `span`
+   * seconds); null hides it. A candle scrolled out of view is scrolled to the middle first, so a 15m
+   * candle hovered on the left lands in the 1m chart on the right even when that chart shows less time.
+   */
+  showCrosshairAt(time: number | null, span = 0) {
     if (this.destroyed || !this.main) return;
+    cancelAnimationFrame(this.syncScrollFrame);
+    this.syncScrollFrame = 0;
     this.syncing = true;
     try {
       const bars = this.bars;
-      let i = time === null ? -1 : barIndexAt(bars, time);
-      // A time after the last candle (empty space on the right of the other chart) has no candle here.
-      const n = bars.length;
-      if (i === n - 1 && n > 1 && time! >= bars[i].time + (bars[i].time - bars[i - 1].time)) i = -1;
-      // A candle scrolled out of view is hidden: the library would pin the crosshair to the
-      // chart's edge, showing a different time than the other chart.
       const r = this.chart.timeScale().getVisibleLogicalRange();
-      if (i < 0 || !r || i < r.from || i > r.to) this.chart.clearCrosshairPosition();
-      else {
-        // Without the horizontal line: placed at each candle's close it jumped up and down while
-        // the pointer moved straight across the other chart.
-        this.setForeignCrosshair(true);
-        this.chart.setCrosshairPosition(bars[i].close, bars[i].time as UTCTimestamp, this.main);
+      const target = time === null ? null : syncTarget(bars, time, span, this.intervalSeconds, r ? { from: r.from, to: r.to } : null);
+      // The other chart shows a moment older than the candles loaded here (1m holds far less time than 15m).
+      const tooOld = time !== null && bars.length > 0 && time + Math.max(span, 1) <= bars[0].time;
+      this.syncBand.set(
+        target?.band ?? null,
+        tooOld ? `Keine Kerzen vor ${this.timeLabel(bars[0].time)} geladen` : null,
+        this.colors.text,
+      );
+      if (!target) {
+        this.chart.clearCrosshairPosition();
+        return;
       }
+      if (target.scrollTo) {
+        // The library would pin the crosshair to the chart's edge, showing a different time than the
+        // other chart: scroll first, keep the zoom, and place the line once the new range is drawn.
+        this.chart.clearCrosshairPosition();
+        this.chart.timeScale().setVisibleLogicalRange(target.scrollTo);
+        this.syncScrollFrame = requestAnimationFrame(() => {
+          this.syncScrollFrame = requestAnimationFrame(() => this.placeForeignCrosshair(target.index));
+        });
+        return;
+      }
+      this.placeForeignCrosshair(target.index);
     } finally {
-      this.syncing = false;
+      // A scroll is reported by the library on a later frame; it must not be sent back as this chart's own.
+      if (this.syncScrollFrame) requestAnimationFrame(() => requestAnimationFrame(() => (this.syncing = false)));
+      else this.syncing = false;
+    }
+  }
+
+  private placeForeignCrosshair(index: number) {
+    this.syncScrollFrame = 0;
+    const bar = this.bars[index];
+    if (this.destroyed || !this.main || !bar) return;
+    const wasSyncing = this.syncing;
+    this.syncing = true;
+    try {
+      // Without the horizontal line: placed at each candle's close it jumped up and down while
+      // the pointer moved straight across the other chart.
+      this.setForeignCrosshair(true);
+      this.chart.setCrosshairPosition(bar.close, bar.time as UTCTimestamp, this.main);
+    } finally {
+      this.syncing = wasSyncing;
     }
   }
 

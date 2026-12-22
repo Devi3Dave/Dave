@@ -1,7 +1,8 @@
 // Layout sync between the charts of the workspace, like TradingView's: crosshair and time range.
 import { workspace } from "./store";
 
-export type SyncEvent = { kind: "crosshair"; time: number | null } | { kind: "range"; from: number; to: number };
+/** Crosshair: start `time` of the hovered candle and how long it lasts (`span`, seconds). */
+export type SyncEvent = { kind: "crosshair"; time: number | null; span?: number } | { kind: "range"; from: number; to: number };
 type Listener = (fromSlot: number, ev: SyncEvent) => void;
 
 const listeners = new Set<Listener>();
