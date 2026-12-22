@@ -157,10 +157,17 @@ const storageKey = (slot: number) => (slot === 0 ? "chartai.layout.v1" : `charta
 function readJson<T>(key: string): Partial<T> {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as Partial<T>) : {};
+    const value: unknown = raw ? JSON.parse(raw) : null;
+    // A saved "null", a list or a number (old or broken state) would crash the start: only an object counts.
+    return value && typeof value === "object" && !Array.isArray(value) ? (value as Partial<T>) : {};
   } catch {
     return {};
   }
+}
+
+/** An object from saved data, else nothing (a number or list would spread into nonsense). */
+function objectOr<T>(value: T | undefined): Partial<T> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
 }
 
 function writeJson(key: string, value: unknown) {
@@ -185,14 +192,14 @@ function createChartStore(slot: number): ChartStore {
     restCheck: null,
     loading: false,
     error: null,
-    indicators: saved.indicators ?? [
+    indicators: Array.isArray(saved.indicators) ? saved.indicators : [
       { id: `ind-volume-${slot}`, type: "volume", params: { length: 20 }, author: "user" },
       { id: `ind-ema21-${slot}`, type: "ema", params: { length: 21 }, author: "user" },
     ],
-    drawings: saved.drawings ?? [],
-    markers: saved.markers ?? [],
+    drawings: Array.isArray(saved.drawings) ? saved.drawings : [],
+    markers: Array.isArray(saved.markers) ? saved.markers : [],
     tool: "cursor",
-    settings: { ...DEFAULT_SETTINGS, ...(saved.settings ?? first.settings) },
+    settings: { ...DEFAULT_SETTINGS, ...objectOr(saved.settings ?? first.settings) },
     replay: null,
     compare: Array.isArray(saved.compare) ? saved.compare.filter((c) => typeof c === "string") : [],
   };
