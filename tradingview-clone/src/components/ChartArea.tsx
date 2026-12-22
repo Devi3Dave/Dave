@@ -501,8 +501,8 @@ export function ChartArea({ chart, onEngine, magnet, onEditIndicator, onEditPosi
     // Layout sync: the chart under the pointer leads the crosshair, the active chart the time range.
     // Not ":hover": on the iPad it sticks to the last tapped chart, so a finger in another chart
     // was never sent and the charts showed different times.
-    engine.onCrosshairTime = (time) => {
-      if (isSyncLeader(chart.slot)) publishSync(chart.slot, { kind: "crosshair", time });
+    engine.onCrosshairTime = (time, span) => {
+      if (isSyncLeader(chart.slot)) publishSync(chart.slot, { kind: "crosshair", time, span });
     };
     engine.onVisibleTime = (from, to) => {
       if (workspace.get().active === chart.slot) publishSync(chart.slot, { kind: "range", from, to });
@@ -518,7 +518,7 @@ export function ChartArea({ chart, onEngine, magnet, onEditIndicator, onEditPosi
     container.addEventListener("pointerleave", onLeave);
     const unsubscribeSync = subscribeSync((from, ev) => {
       if (from === chart.slot) return;
-      if (ev.kind === "crosshair") engine.showCrosshairAt(ev.time);
+      if (ev.kind === "crosshair") engine.showCrosshairAt(ev.time, ev.span);
       else engine.showTimeRange(ev.from, ev.to);
     });
     engine.setExchanges(getSelectedExchanges());
