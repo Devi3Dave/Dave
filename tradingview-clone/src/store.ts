@@ -115,6 +115,8 @@ export interface ChartState {
   restCheck: RestCheck | null;
   loading: boolean;
   error: string | null;
+  /** The candles come from a stand-in market (MarketData.notice). */
+  notice: string | null;
   indicators: IndicatorInstance[];
   drawings: Drawing[];
   markers: ChartMarker[];
@@ -192,6 +194,7 @@ function createChartStore(slot: number): ChartStore {
     restCheck: null,
     loading: false,
     error: null,
+    notice: null,
     indicators: Array.isArray(saved.indicators) ? saved.indicators : [
       { id: `ind-volume-${slot}`, type: "volume", params: { length: 20 }, author: "user" },
       { id: `ind-ema21-${slot}`, type: "ema", params: { length: 21 }, author: "user" },
@@ -268,7 +271,7 @@ function createChartStore(slot: number): ChartStore {
   /** Puts freshly loaded candles into the chart (or the hidden part of a running replay). */
   const applyBars = (json: MarketData, keepPlaying = false) => {
     lastData = Date.now();
-    const base = { source: json.source, symbol: json.symbol, loading: false, error: null, loadedAt: Date.now(), liveTick: null };
+    const base = { source: json.source, symbol: json.symbol, loading: false, error: null, notice: json.notice ?? null, loadedAt: Date.now(), liveTick: null };
     const r = chart.get().replay;
     if (r?.phase === "play") {
       const shown = carryReplay(r.all, r.shown, json.bars);
@@ -332,7 +335,7 @@ function createChartStore(slot: number): ChartStore {
         startLive(json, interval, seq);
       } catch (err) {
         if (seq !== loadSeq) return;
-        chart.set({ loading: false, error: (err as Error).message });
+        chart.set({ loading: false, error: (err as Error).message, notice: null });
       }
     },
     ensureLoaded() {
