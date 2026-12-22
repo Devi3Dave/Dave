@@ -14,6 +14,16 @@ export interface Release {
  */
 export const CHANGELOG: Release[] = [
   {
+    version: "0.74.0",
+    date: "2026-12-22",
+    title: "Kraken Futures lädt wieder (Ersatzverlauf von Kraken Spot)",
+    changes: [
+      "Liefert Kraken Futures keine Kerzen (im Browser gesperrt, oder über den eigenen Proxy z. B. „HTTP 526“), zeigt der Chart den Verlauf von Kraken Spot derselben Münze (z. B. BTC/USD) statt einer roten Fehlermeldung",
+      "Der Live-Kurs kommt weiter direkt von Kraken Futures; ein gelber Hinweis über dem Chart und im Aktualitäts-Nachweis sagt, dass der Verlauf Ersatz ist",
+      "Aktualitäts-Nachweis: Bei einem Ladefehler steht unter „Datenquelle“ jetzt der Fehler statt dauerhaft „lädt …“",
+    ],
+  },
+  {
     version: "0.73.0",
     date: "2026-12-22",
     title: "Kein schwarzer Bildschirm mehr beim Start",

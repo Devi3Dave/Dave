@@ -14,6 +14,8 @@ export interface MarketData {
   /** Tick and range charts (shared/tickBars.ts): the minimum price change and the last aggregate trade id, so the live stream continues them. */
   tickSize?: number;
   lastTradeId?: number;
+  /** The candles come from a stand-in market because the asked one gave none (shown above the chart). */
+  notice?: string;
 }
 
 export const INTERVAL_SECONDS: Record<string, number> = {
@@ -474,6 +476,14 @@ async function binanceTickSize(symbol: string): Promise<number | null> {
   return null;
 }
 
+/** Kraken spot of the same coin for a Kraken perpetual or future, whose REST candles the browser cannot always reach. */
+export function standInFor(inst: Instrument): Instrument | null {
+  if (inst.venue.id !== "KRAKEN" || inst.kind === "spot") return null;
+  const quote = inst.pair.quote === "USDT" || inst.pair.quote === "USDC" ? "USD" : inst.pair.quote;
+  const spot = inst.venue.resolve(`${inst.pair.base}${quote}`);
+  return spot && spot.kind === "spot" ? spot : null;
+}
+
 /** Trade requests for about `limit` bars: ticks need limit × count trades, ranges as many as allowed. */
 function tradePages(spec: TradeInterval, limit: number): number {
   return spec.kind === "ticks" ? Math.min(MAX_TRADE_PAGES, Math.max(1, Math.ceil((limit * spec.count) / 1000))) : MAX_TRADE_PAGES;
@@ -498,7 +508,27 @@ export async function loadMarketData(rawSymbol: string, interval: string, limit 
   if (venue) {
     const what = `${venue.venue.name} ${KIND_LABEL[venue.kind]} ${venue.native}`;
     if (intervalSeconds(interval) < 60) throw new Error(`${what}: Sekunden-Kerzen gibt es nur bei Binance Spot`);
-    const bars = await fromVenue(venue, interval, limit, endTime);
+    let bars: Bar[];
+    try {
+      bars = await fromVenue(venue, interval, limit, endTime);
+    } catch (e) {
+      const stand = standInFor(venue);
+      if (!stand) throw e;
+      // Kraken Futures gives its candles only over REST, which the browser may not read and Devi's relay got
+      // Cloudflare error 526 for (2026-12-22). Kraken spot of the same coin loads without a relay; the live price
+      // keeps coming from the futures WebSocket (wss://futures.kraken.com/ws/v1, reachable from the browser).
+      const spotBars = await fromVenue(stand, interval, limit, endTime).catch(() => null);
+      if (!spotBars?.length) throw e;
+      const status = /HTTP (\d+)/.exec(String((e as Error).message));
+      const reason = status ? `HTTP ${status[1]}` : "im Browser gesperrt";
+      return {
+        symbol,
+        interval,
+        source: "venue",
+        bars: spotBars,
+        notice: `Kraken Futures liefert gerade keine Kerzen (${reason}). Verlauf ersatzweise von Kraken Spot ${stand.pair.base}/${stand.pair.quote}, Live-Kurs von Kraken Futures.`,
+      };
+    }
     if (bars.length === 0) throw new Error(`${what}: keine Kerzen`);
     return { symbol, interval, source: "venue", bars };
   }

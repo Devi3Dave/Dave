@@ -951,6 +951,23 @@ textarea {
   color: var(--down);
 }
 
+/* The candles come from a stand-in market (Kraken Futures → Kraken Spot). */
+.chart-notice {
+  position: absolute;
+  top: 34px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(560px, calc(100% - 120px));
+  background: var(--panel);
+  border: 1px solid #f7a600;
+  color: #f7a600;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  z-index: 5;
+  pointer-events: none;
+}
+
 /* ---------- claude ---------- */
 
 .claude-slot {
